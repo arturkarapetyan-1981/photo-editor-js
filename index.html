@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pro Photo Editor — Fixed</title>
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- CamanJS for filters (loaded synchronously so code can use it) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/camanjs/4.1.2/caman.full.min.js"></script>
+
+  <style>
+    /* small custom adjustments */
+    body { margin:0; background: linear-gradient(180deg,#f8fafc,#e6eef8); font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+    canvas { border-radius: 14px; box-shadow: 0 18px 40px rgba(2,6,23,0.12); display:block; max-width: 100%; height: auto; background: #f6f7f9; }
+    .sidebar-btn { transition: transform .08s ease, background-color .12s ease; }
+    .sidebar-btn:active { transform: translateY(1px); }
+    .disabled { opacity:.45; pointer-events:none; }
+    /* overlay centering */
+    .overlay { position:absolute; inset:0; display:grid; place-items:center; background:rgba(0,0,0,0.45); border-radius:14px; color:white; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Topbar -->
+  <header class="w-full flex items-center justify-between px-6 py-3 bg-white/60 backdrop-blur shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="text-2xl">✨</div>
+      <h1 class="text-lg font-semibold text-slate-800">Pro Photo Editor</h1>
+      <p class="ml-3 text-sm text-slate-500 hidden sm:inline">Upload → edit → save</p>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <label for="uploadInput" class="cursor-pointer inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-3 py-2 rounded-lg">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M12 12V4m0 0l-4 4m4-4l4 4" /></svg>
+        <span class="text-sm">Upload</span>
+        <input id="uploadInput" type="file" accept="image/*" class="hidden" />
+      </label>
+
+      <button id="saveBtn" class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white px-3 py-2 rounded-lg disabled" aria-disabled="true">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+        <span class="text-sm">Save</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <div class="flex flex-1">
+    <!-- Sidebar -->
+    <aside class="w-20 bg-slate-900 text-white flex flex-col items-center py-6 gap-5">
+      <button id="undoBtn" title="Undo" class="sidebar-btn p-2 rounded-md hover:bg-white/6 disabled" aria-disabled="true">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14l-4-4 4-4m12 8a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </button>
+
+      <button id="redoBtn" title="Redo" class="sidebar-btn p-2 rounded-md hover:bg-white/6 disabled" aria-disabled="true">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4 4-4 4m-12-8a9 9 0 1018 0 9 9 0 00-18 0z"/></svg>
+      </button>
+
+      <div class="h-px w-8 bg-white/10"></div>
+
+      <button id="upscaleBtn" title="Upscale 2×" class="sidebar-btn p-2 rounded-md hover:bg-white/6 disabled" aria-disabled="true">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h8m-8 6h16"/></svg>
+      </button>
+
+      <button id="enhanceBtn" title="Enhance" class="sidebar-btn p-2 rounded-md hover:bg-white/6 disabled" aria-disabled="true">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </button>
+    </aside>
+
+    <!-- Canvas area -->
+    <main class="flex-1 flex items-center justify-center p-6">
+      <div class="w-full max-w-4xl bg-white rounded-2xl p-6 shadow-lg relative">
+        <!-- Canvas container -->
+        <div class="w-full flex items-center justify-center min-h-[360px]">
+          <div class="relative w-full">
+            <canvas id="canvas" class="mx-auto block"></canvas>
+            <div id="overlay" class="overlay hidden">
+              <div class="text-center">
+                <div id="overlayText" class="font-medium">Processing…</div>
+                <div id="overlaySub" class="text-sm text-white/80 mt-1"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <label class="text-sm text-slate-600">Filter</label>
+            <select id="presetSelect" class="px-3 py-2 rounded-lg border border-slate-200 disabled" disabled>
+              <option value="">-- Select --</option>
+              <option value="vintage">Vintage</option>
+              <option value="lomo">Lomo</option>
+              <option value="clarity">Clarity</option>
+              <option value="crossProcess">Cross Process</option>
+              <option value="pinhole">Pinhole</option>
+              <option value="nostalgia">Nostalgia</option>
+              <option value="herMajesty">Her Majesty</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <button id="resetBtn" class="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm disabled" disabled>Reset</button>
+            <div class="text-sm text-slate-500">Tip: Upload an image to enable tools.</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Main script -->
+  <script>
+  (function () {
+    // Elements
+    const uploadInput = document.getElementById('uploadInput');
+    const saveBtn = document.getElementById('saveBtn');
+    const undoBtn = document.getElementById('undoBtn');
+    const redoBtn = document.getElementById('redoBtn');
+    const upscaleBtn = document.getElementById('upscaleBtn');
+    const enhanceBtn = document.getElementById('enhanceBtn');
+    const presetSelect = document.getElementById('presetSelect');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const overlay = document.getElementById('overlay');
+    const overlayText = document.getElementById('overlayText');
+    const overlaySub = document.getElementById('overlaySub');
+
+    // State
+    let currentImage = null;      // Image currently loaded (Image object)
+    let originalDataUrl = null;   // Original image dataURL (for reset)
+    let history = [];             // array of dataURLs
+    let historyIndex = -1;        // index into history
+
+    // Helpers: overlay
+    function showOverlay(main = 'Processing…', sub = '') {
+      overlayText.textContent = main;
+      overlaySub.textContent = sub || '';
+      overlay.classList.remove('hidden');
+    }
+    function hideOverlay() {
+      overlay.classList.add('hidden');
+      overlaySub.textContent = '';
+    }
+
+    // Helper: update controls (enabled/disabled)
+    function updateControls() {
+      const hasImage = !!currentImage;
+      const canUndo = historyIndex > 0;
+      const canRedo = historyIndex < history.length - 1;
+      [saveBtn, presetSelect, resetBtn, upscaleBtn, enhanceBtn].forEach(el => {
+        if (hasImage) { el.classList.remove('disabled'); el.disabled = false; el.removeAttribute('aria-disabled'); }
+        else { el.classList.add('disabled'); el.disabled = true; el.setAttribute('aria-disabled','true'); }
+      });
+      if (canUndo) { undoBtn.classList.remove('disabled'); undoBtn.disabled = false; undoBtn.removeAttribute('aria-disabled'); }
+      else { undoBtn.classList.add('disabled'); undoBtn.disabled = true; undoBtn.setAttribute('aria-disabled','true'); }
+
+      if (canRedo) { redoBtn.classList.remove('disabled'); redoBtn.disabled = false; redoBtn.removeAttribute('aria-disabled'); }
+      else { redoBtn.classList.add('disabled'); redoBtn.disabled = true; redoBtn.setAttribute('aria-disabled','true'); }
+    }
+
+    // Save current canvas state to history
+    function saveState() {
+      try {
+        const data = canvas.toDataURL('image/png');
+        // trim redo states
+        history = history.slice(0, historyIndex + 1);
+        history.push(data);
+        historyIndex = history.length - 1;
+      } catch (e) {
+        console.warn('saveState error', e);
+      }
+      updateControls();
+    }
+
+    // Restore a state from history (dataURL)
+    function restoreState(dataUrl) {
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        currentImage = img;
+        updateControls();
+      };
+      img.src = dataUrl;
+    }
+
+    // Upload handler
+    uploadInput.addEventListener('change', (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          // Set canvas size to image size (keeps full resolution)
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          currentImage = img;
+          originalDataUrl = canvas.toDataURL('image/png');
+          // initialize history
+          history = [];
+          historyIndex = -1;
+          saveState();
+          updateControls();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      // clear input so user can re-upload same file later
+      uploadInput.value = '';
+    });
+
+    // Undo / Redo
+    undoBtn.addEventListener('click', () => {
+      if (historyIndex > 0) {
+        historyIndex--;
+        restoreState(history[historyIndex]);
+      }
+    });
+    redoBtn.addEventListener('click', () => {
+      if (historyIndex < history.length - 1) {
+        historyIndex++;
+        restoreState(history[historyIndex]);
+      }
+    });
+
+    // Save to file
+    saveBtn.addEventListener('click', () => {
+      if (!canvas.width || !canvas.height) return;
+      const link = document.createElement('a');
+      link.download = 'edited.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    // Reset to original loaded image
+    resetBtn.addEventListener('click', () => {
+      if (!originalDataUrl) return;
+      restoreState(originalDataUrl);
+      // clear history and push the reset state as first state
+      history = [originalDataUrl];
+      historyIndex = 0;
+      updateControls();
+    });
+
+    // Upscale (2x) — preserves aspect ratio and uses high quality interpolation
+    upscaleBtn.addEventListener('click', () => {
+      if (!currentImage) return;
+      showOverlay('Upscaling…', 'This runs locally in your browser.');
+      // create a temp canvas with current pixels
+      const tmp = document.createElement('canvas');
+      tmp.width = canvas.width;
+      tmp.height = canvas.height;
+      const tctx = tmp.getContext('2d');
+      tctx.drawImage(canvas, 0, 0);
+
+      const factor = 2;
+      // Set new canvas size
+      canvas.width = Math.max(1, Math.floor(canvas.width * factor));
+      canvas.height = Math.max(1, Math.floor(canvas.height * factor));
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(tmp, 0, 0, canvas.width, canvas.height);
+
+      // update currentImage to new state
+      const newImg = new Image();
+      newImg.onload = () => {
+        currentImage = newImg;
+        saveState();
+        hideOverlay();
+      };
+      newImg.src = canvas.toDataURL('image/png');
+    });
+
+    // Enhance (CamanJS)
+    enhanceBtn.addEventListener('click', () => {
+      if (!currentImage) return;
+      if (typeof Caman === 'undefined') {
+        alert('CamanJS failed to load. Please check console.');
+        return;
+      }
+      showOverlay('Enhancing image…', 'Sharpening + contrast + brightness');
+      // Use Caman to apply effects and wait until render finishes
+      Caman(canvas, function () {
+        // revert(false) keeps the current pixel data as source
+        this.revert(false);
+        this.sharpen(15).contrast(10).brightness(5);
+        this.render(() => {
+          saveState();
+          hideOverlay();
+        });
+      });
+    });
+
+    // Filters / Presets via CamanJS
+    presetSelect.addEventListener('change', (ev) => {
+      const preset = ev.target.value;
+      if (!preset || !currentImage) return;
+      if (typeof Caman === 'undefined') {
+        alert('CamanJS failed to load. Please check console.');
+        return;
+      }
+      showOverlay('Applying filter…', preset);
+      Caman(canvas, function () {
+        this.revert(false);
+        switch (preset) {
+          case 'vintage': this.vintage(); break;
+          case 'lomo': this.lomo(); break;
+          case 'clarity': this.clarity(); break;
+          case 'crossProcess': this.crossProcess(); break;
+          case 'pinhole': this.pinhole(); break;
+          case 'nostalgia': this.nostalgia(); break;
+          case 'herMajesty': this.herMajesty(); break;
+          default: break;
+        }
+        this.render(() => {
+          saveState();
+          hideOverlay();
+        });
+      });
+      // reset select to placeholder (so user can apply same preset again)
+      ev.target.value = '';
+    });
+
+    // Initially controls disabled
+    updateControls();
+
+    // Accessibility: keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault(); undoBtn.click();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault(); redoBtn.click();
+      }
+    });
+
+    // Small safety: warn if Caman not loaded after page load
+    setTimeout(() => {
+      if (typeof Caman === 'undefined') {
+        console.warn('CamanJS did not load — filters/enhance will not work. Check internet connection or CDN availability.');
+      }
+    }, 2000);
+  })();
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,168 @@
+* {
+  margin: 0;
+  box-sizing: border-box;
+  font-family: "Nunito", sans-serif;
+  color: #fff;
+}
+
+body {
+  background: url('../img/pexels-fwstudio-129731.jpg') no-repeat center/cover;
+  min-height: 100vh;
+}
+
+.editTitle h1 {
+  text-align: center;
+  color: rgb(67, 23, 4);
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  font-weight: bolder;
+  font-size: 2rem;
+  text-shadow: 1px 1px 1px rgb(55, 17, 1);
+  margin: 20px 0;
+}
+
+.center1 {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.title1 {
+  font-size: 1.2rem;
+  text-shadow: 2px 2px 2px #6e0c10;
+  margin: 10px 0;
+}
+
+.upload-btn {
+  width: 140px;
+  height: 40px;
+  background: linear-gradient(153deg, #ee4d56 0%, #f3915b 100%);
+  border-radius: 20px;
+  letter-spacing: 2px;
+  text-align: center;
+  line-height: 40px;
+  font-size: 14px;
+  cursor: pointer;
+  margin: 20px auto;
+  transition: all 0.3s linear;
+}
+.upload-btn:hover {
+  box-shadow: 1px 1px 6px rgba(181,39,46,0.6);
+}
+
+.option {
+  display: none;
+}
+
+.save {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.download, .revert-btn {
+  flex: 1;
+  min-width: 120px;
+  height: 45px;
+  border-radius: 25px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.3s ease-in-out;
+}
+
+.download {
+  background: #046307;
+  box-shadow: 3px 3px 3px #1d6234;
+}
+.download:hover {
+  box-shadow: 1px 1px 6px #1d6234;
+}
+
+.revert-btn {
+  background: #EB4C42;
+  box-shadow: 3px 3px 3px #c1290e;
+}
+.revert-btn:hover {
+  box-shadow: 1px 1px 6px #c1290e;
+}
+
+.center {
+  position: relative;
+  width: 100%;
+  background: #2f2f2f;
+  border-radius: 10px;
+  margin: 20px 0;
+  display: none;
+}
+
+.center .top {
+  background: #0b0b0b;
+  height: 50px;
+}
+
+.center .tab {
+  display: inline-block;
+  width: 33.3%;
+  height: 50px;
+  line-height: 50px;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+.center .tab:hover,
+.center input[type=radio]:checked + .tab {
+  background: #313131;
+}
+
+.center .content {
+  padding: 15px;
+}
+
+.center .content .box {
+  display: none;
+}
+#tab-1:checked ~ .content #box-1,
+#tab-2:checked ~ .content #box-2,
+#tab-3:checked ~ .content #box-3 {
+  display: block;
+}
+
+.scrollmenu {
+  display: flex;
+  overflow-x: auto;
+  gap: 10px;
+  padding: 10px 0;
+}
+.scrollmenu::-webkit-scrollbar {
+  height: 5px;
+}
+.scrollmenu::-webkit-scrollbar-thumb {
+  background: #666;
+  border-radius: 10px;
+}
+
+#canvas {
+  width: 100%;
+  max-height: 500px;
+  background: url("../img/Lovepik_com-400324939-photo.png") no-repeat center/cover;
+  border-radius: 15px;
+  margin: 20px auto;
+  display: block;
+}
+
+@media (max-width: 768px) {
+  .editTitle h1 {
+    font-size: 1.5rem;
+  }
+  .save {
+    flex-direction: column;
+  }
+  .download, .revert-btn {
+    width: 100%;
+  }
+  #canvas {
+    max-height: 250px;
+  }
+}
